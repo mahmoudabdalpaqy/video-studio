@@ -1,0 +1,7 @@
+مكتبات وخطوط مضمّنة (كلها مجانية ومفتوحة):
+- onnxruntime-web (Microsoft): MIT
+- mp4-muxer (Vanilagy): MIT
+- piper (rhasspy) + piper_phonemize: MIT
+- صوت ar_JO-kareem-medium (Piper voices): MIT/CC حسب بطاقة النموذج على https://huggingface.co/diffusionstudio/piper-voices  راجعها قبل أي استخدام تجاري
+- Whisper (OpenAI): MIT، بيتحمّل من الإنترنت عبر transformers.js (Apache-2.0)
+- خطوط Noto (Google): SIL Open Font License 1.1
