@@ -63,12 +63,24 @@ function validate(ep,series){
 function fixSalawat(s){const f=t=>(t||'').replace(/(النبي|رسول الله)(?![^.،؛\n]{0,14}(ﷺ|صلى الله عليه وسلم|صلّى الله عليه وسلّم))/g,'$1 ﷺ');['title','text','sub','narrator','narr'].forEach(k=>s[k]=f(s[k]));s.items=(s.items||[]).map(f)}
 // ---------- استيراد نص
 function chunkSentences(t,max){const parts=t.replace(/\s+/g,' ').trim().split(/(?<=[.!?؟؛])\s+/);const out=[];let cur='';for(const p of parts){if(cur&&(cur+' '+p).length>max){out.push(cur);cur=p}else cur=cur?cur+' '+p:p}if(cur)out.push(cur);return out}
+const NUMLINE=/^\s*(?:[0-9٠-٩]+\s*[.)\-–:،]|[-•*]\s)\s*/;
+const BRSRC=/\s*[\[【]([^\]】]+)[\]】]\s*$/;
+function splitTrailingSource(t){const m=t.match(BRSRC);if(m&&m[1].trim())return {text:t.slice(0,m.index).trim(),source:m[1].trim()};return {text:t.trim(),source:''}}
 function parseScript(text){
   const out=[];const blocks=text.replace(/\r/g,'').split(/\n\s*\n/);
   for(const b of blocks){
     let lines=b.split('\n').map(l=>l.trim()).filter(Boolean);if(!lines.length)continue;
+    const numbered=lines.filter(l=>/^\s*[0-9٠-٩]+\s*[.)\-–:،]/.test(l)).length;
+    const bullets=lines.filter(l=>/^\s*[-•*]\s/.test(l));
+    const bulletScript=bullets.length>=2&&bullets.length===lines.length&&(bullets.some(l=>BRSRC.test(l))||bullets.every(l=>l.length>60));
+    if(numbered>=2||bulletScript){ // نص مرقّم: سطر = مشهد، ومفيش تقطيع للسطر
+      const items=[];lines.forEach(l=>{if(NUMLINE.test(l))items.push(l.replace(NUMLINE,''));else if(items.length)items[items.length-1]+=' '+l;else items.push(l)});
+      items.forEach(it=>{const r=splitTrailingSource(it);if(!r.text)return;const sc=newScene('text');sc.text=r.text;sc.source=r.source;out.push(sc)});
+      continue}
     let source='';const sl=lines.findIndex(l=>/^(المصدر|مصدر)\s*[:：]/.test(l));
     if(sl>=0){source=lines[sl].replace(/^(المصدر|مصدر)\s*[:：]\s*/,'');lines.splice(sl,1)}
+    if(!lines.length)continue;
+    if(!source){const li=lines.length-1;const r=splitTrailingSource(lines[li]);if(r.source&&r.text){lines[li]=r.text;source=r.source}else if(r.source&&!r.text){source=r.source;lines.pop()}}
     if(!lines.length)continue;
     if(lines[0].startsWith('# ')){const s=newScene('chapter');s.title=lines[0].slice(2).trim();out.push(s);lines=lines.slice(1);if(!lines.length)continue}
     if(lines[0].startsWith('> ')){const s=newScene('quote');s.text=lines.map(l=>l.replace(/^>\s?/,'')).join(' ');s.source=source;out.push(s);continue}
