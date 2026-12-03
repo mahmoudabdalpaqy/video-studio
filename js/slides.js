@@ -62,15 +62,24 @@ function drawBG(ctx,W,H,T){
   for(let y=-s;y<H+s;y+=s){for(let x=-s;x<W+s;x+=s){ctx.beginPath();const cx=x+((Math.round(y/s)%2)?s/2:0);ctx.moveTo(cx,y-s/2);ctx.lineTo(cx+s/2,y);ctx.lineTo(cx,y+s/2);ctx.lineTo(cx-s/2,y);ctx.closePath();ctx.stroke();}}
   ctx.restore();
 }
+
+// رسم سطر عربي فيه أرقام مراجع (1:52-53) بترتيب صح: الأرقام شمال-لليمين، والكلام يمين-لشمال
+function mixedFill(ctx,text,xRight,y){
+  const parts=String(text).split(/([0-9٠-٩]+(?:[:：][0-9٠-٩]+)?(?:[-–][0-9٠-٩]+)?)/).filter(x=>x!=='');
+  const al=ctx.textAlign;ctx.textAlign='left';let x=xRight;
+  for(const part of parts){const isNum=/^[0-9٠-٩]/.test(part);ctx.direction=isNum?'ltr':'rtl';
+    const w=ctx.measureText(part).width;x-=w;ctx.fillText(part,x,y)}
+  ctx.direction='ltr';ctx.textAlign=al;
+}
 function sourceBand(ctx,W,H,T,src,pad,u){
   // شريط المصدر: يظهر على الشاشة مع المعلومة نفسها
-  const size=Math.round(30*u);ctx.font=`400 ${size}px ${FONT}`;
+  const size=Math.round(40*u);ctx.font=`400 ${size}px ${FONT}`;
   const w=W-pad*2-40*u;const lines=wrap(ctx,'المصدر: '+src,w).slice(0,3);
   const lh=size*1.55,bh=lines.length*lh+34*u;const y=H-bh-60*u;
   ctx.fillStyle=T.band;ctx.fillRect(pad*0.5,y,W-pad,bh);
   ctx.fillStyle=T.accent;ctx.fillRect(W-pad*0.5-6*u,y,6*u,bh);
   ctx.fillStyle=T.soft;ctx.textAlign='right';ctx.textBaseline='alphabetic';
-  lines.forEach((l,i)=>ctx.fillText(l,W-pad-20*u,y+17*u+i*lh+size*1.1));
+  lines.forEach((l,i)=>mixedFill(ctx,l,W-pad-20*u,y+17*u+i*lh+size*1.1));
   return y;
 }
 function topLabel(ctx,W,pad,T,label,idx,u){
@@ -150,7 +159,7 @@ function draw(ctx,scene,o){
     topLabel(ctx,W,pad,T,label2,idx,u);
     if(k!=='quote'&&scene.title){const a=block(ctx,scene.title,{size:vertical?84:80,weight:700,lh:1.3,w:bw,x:right,y,color:T.accent,draw:true,maxH:availH*0.22,min:44});y+=a.h+30;ctx.fillStyle=T.accent;ctx.globalAlpha=.6;ctx.fillRect(right-120,y-10,120,4);ctx.globalAlpha=1;y+=26}
     const remain=bottom-y;
-    if(k==='text'){block(ctx,scene.text||'',{size:vertical?64:62,weight:400,lh:1.65,w:bw,x:right,y,color:T.fg,draw:true,maxH:remain,min:34,font:SERIF})}
+    if(k==='text'){if(!scene.title){const m=block(ctx,scene.text||'',{size:vertical?64:62,weight:400,lh:1.65,w:bw,x:right,y,color:T.fg,draw:false,maxH:remain,min:34,font:SERIF});y+=Math.max(0,(remain-m.h)*0.4)}block(ctx,scene.text||'',{size:vertical?64:62,weight:400,lh:1.65,w:bw,x:right,y,color:T.fg,draw:true,maxH:remain,min:34,font:SERIF})}
     else if(k==='quote'){
       const qh=remain;ctx.fillStyle=T.accent;ctx.globalAlpha=.9;ctx.fillRect(right-8,y,8,Math.min(qh,H*0.55));ctx.globalAlpha=1;
       const a=block(ctx,scene.text||'',{size:vertical?72:70,weight:700,lh:1.75,w:bw-50,x:right-40,y:y+10,color:T.fg,draw:true,maxH:qh-90,min:36,font:SERIF});
@@ -179,7 +188,7 @@ function draw(ctx,scene,o){
     let y=top+30;const a=block(ctx,'المصادر',{size:84,weight:700,lh:1.3,w:bw,x:right,y,color:T.accent,draw:true});y+=a.h+30;
     const its=scene.items||[];let size=vertical?42:40;
     for(;;){ctx.font=`400 ${size}px ${FONT}`;let tot=0;its.forEach(b=>{tot+=wrap(ctx,b,bw-60).length*size*1.5+size*0.4});if(tot<=bottom-y||size<=22)break;size-=2}
-    its.forEach((b,i)=>{ctx.font=`400 ${size}px ${FONT}`;const ls=wrap(ctx,b,bw-60);ctx.fillStyle=T.accent;ctx.textAlign='right';ctx.fillText((i+1)+'.',right,y+size*1.05);ctx.fillStyle=T.fg;ls.forEach((l,j)=>ctx.fillText(l,right-60,y+j*size*1.5+size*1.05));y+=ls.length*size*1.5+size*0.4});
+    its.forEach((b,i)=>{ctx.font=`400 ${size}px ${FONT}`;const ls=wrap(ctx,b,bw-60);ctx.fillStyle=T.accent;ctx.textAlign='right';ctx.fillText((i+1)+'.',right,y+size*1.05);ctx.fillStyle=T.fg;ls.forEach((l,j)=>mixedFill(ctx,l,right-60,y+j*size*1.5+size*1.05));y+=ls.length*size*1.5+size*0.4});
   }else{ // hook / name / cta بالقالب الجديد
     const cx=W/2;ctx.textAlign='center';
     const a=block(ctx,scene.title||'',{size:k==='name'?170:110,weight:700,lh:1.28,w:bw,x:cx,y:H*0.36,color:k==='name'?T.accent:T.fg,align:'center',draw:true,maxH:H*0.3,min:56});
